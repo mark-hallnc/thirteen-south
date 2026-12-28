@@ -69,7 +69,6 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/coins/
     - assets/cards/
     - assets/cards_png/
     - assets/cards_png/faces/

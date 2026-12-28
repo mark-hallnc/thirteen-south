@@ -4,7 +4,6 @@ import 'package:tien_len/l10n/app_localizations.dart';
 import '../ai/ai_difficulty.dart';
 import '../locale_controller_scope.dart';
 import '../preferences_scope.dart';
-import '../widgets/wallet_pill.dart';
 import '../widgets/game_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -18,10 +17,7 @@ class SettingsScreen extends StatelessWidget {
     final selected = controller.locale?.languageCode ?? 'system';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.settings),
-        bottom: const WalletStatusRow(),
-      ),
+      appBar: AppBar(title: Text(loc.settings)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -136,22 +132,6 @@ class SettingsScreen extends StatelessWidget {
                     _StatisticRow(
                       label: loc.gamesPlayed,
                       value: '${preferences.statistics.gamesPlayed}',
-                    ),
-                    _StatisticRow(
-                      label: loc.coinBalance,
-                      value: '${preferences.coinBalance}',
-                    ),
-                    _StatisticRow(
-                      label: loc.highestBalance,
-                      value: '${preferences.highestCoinBalance}',
-                    ),
-                    _StatisticRow(
-                      label: loc.coinsWon,
-                      value: '${preferences.coinsWon}',
-                    ),
-                    _StatisticRow(
-                      label: loc.coinsLost,
-                      value: '${preferences.coinsLost}',
                     ),
                     _StatisticRow(
                       label: loc.wins,

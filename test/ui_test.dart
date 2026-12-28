@@ -8,6 +8,7 @@ import 'package:tien_len/main.dart';
 import 'package:tien_len/models/player.dart';
 import 'package:tien_len/models/playing_card.dart';
 import 'package:tien_len/screens/game_screen.dart';
+import 'package:tien_len/services/saved_game_service.dart';
 import 'package:tien_len/widgets/game_table_widgets.dart';
 import 'package:tien_len/widgets/home_hero_graphic.dart';
 import 'package:tien_len/widgets/playing_card_widget.dart';
@@ -27,6 +28,13 @@ GameEngine humanLeadEngine({bool winningHand = false}) {
     [card(CardRank.five, CardSuit.spades)],
     [card(CardRank.six, CardSuit.spades)],
   ]);
+}
+
+Future<void> settlePrefs(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await tester.pumpAndSettle();
 }
 
 Widget localizedGame(GameEngine engine, {Duration aiDelay = Duration.zero}) {
@@ -68,7 +76,10 @@ Widget opponentPanel({
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SavedGameService.debugResetPendingWrites();
+  });
 
   testWidgets('Home screen renders', (tester) async {
     await tester.pumpWidget(const TienLenApp());
@@ -80,6 +91,23 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
     expect(find.byType(HomeHeroGraphic), findsOneWidget);
     expect(find.text('Southern Vietnamese card game'), findsNothing);
+    expect(find.textContaining('Coin'), findsNothing);
+    expect(find.textContaining('Wager'), findsNothing);
+    expect(find.textContaining('Stake'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('legacy coin preferences do not block startup', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'coin_state': '{not-json',
+    });
+    await tester.pumpWidget(const TienLenApp());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('new-game-button')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('New Game enters game screen and renders human cards', (
@@ -89,8 +117,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('new-game-button')));
     await tester.tap(find.byKey(const ValueKey('new-game-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('stake-10')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('game-table')), findsOneWidget);
@@ -346,10 +375,16 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Games played'), findsOneWidget);
+    expect(find.text('Wins'), findsOneWidget);
+    expect(find.text('Losses'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('reset-statistics-button')),
       findsOneWidget,
     );
+    expect(find.textContaining('Coin'), findsNothing);
+    expect(find.textContaining('Stake'), findsNothing);
+    expect(find.textContaining('Wallet'), findsNothing);
   });
 
   testWidgets('Game-over overlay identifies a human winner', (tester) async {

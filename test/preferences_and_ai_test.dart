@@ -96,6 +96,21 @@ void main() {
       expect(reset.bestWinStreak, 0);
       expect(service.loadDifficulty(), AiDifficulty.easy);
     });
+
+    test('legacy coin preference data is ignored on load', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'coin_state': '{not-json',
+        'ai_difficulty': 'hard',
+        'games_played': 4,
+        'wins': 3,
+        'losses': 1,
+      });
+      final loaded = PreferencesService(await SharedPreferences.getInstance());
+      expect(loaded.loadDifficulty(), AiDifficulty.hard);
+      expect(loaded.loadStatistics().gamesPlayed, 4);
+      expect(loaded.loadStatistics().wins, 3);
+      expect(loaded.loadSoundsEnabled(), isTrue);
+    });
   });
 
   group('Difficulty integration', () {
