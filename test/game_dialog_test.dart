@@ -9,7 +9,10 @@ import 'package:tien_len/widgets/player_hand.dart';
 import 'ui_test.dart' show humanLeadEngine, localizedGame;
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SavedGameService.debugResetPendingWrites();
+  });
   testWidgets(
     'game modal fits light and dark phones and preserves action results',
     (tester) async {
@@ -70,6 +73,10 @@ void main() {
   testWidgets('Home replacement and Settings reset use GameDialog', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final engine = humanLeadEngine();
     await tester.runAsync(() async {
       await (await SavedGameService.open()).save(
@@ -92,6 +99,7 @@ void main() {
     await tester.pumpAndSettle();
     final reset = find.byKey(const ValueKey('reset-statistics-button'));
     await tester.scrollUntilVisible(reset, 300);
+    await tester.ensureVisible(reset);
     await tester.tap(reset);
     await tester.pumpAndSettle();
     expect(tester.widget<GameDialog>(find.byType(GameDialog)).warning, isTrue);

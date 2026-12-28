@@ -5,18 +5,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tien_len/ai/ai_difficulty.dart';
 import 'package:tien_len/main.dart';
 import 'package:tien_len/models/game_statistics.dart';
-import 'package:tien_len/models/coin_statistics.dart';
 import 'package:tien_len/models/playing_card.dart';
 import 'package:tien_len/preferences_scope.dart';
 import 'package:tien_len/services/preferences_service.dart';
+import 'package:tien_len/services/saved_game_service.dart';
 import 'package:tien_len/screens/game_screen.dart';
 import 'package:tien_len/screens/settings_screen.dart';
 import 'package:tien_len/widgets/player_hand.dart';
 
-import 'ui_test.dart' show humanLeadEngine, localizedGame;
+import 'ui_test.dart' show humanLeadEngine, localizedGame, settlePrefs;
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SavedGameService.debugResetPendingWrites();
+  });
 
   testWidgets('in-game settings returns to the same game and preferences', (
     tester,
@@ -104,7 +107,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Leave'));
-    await tester.pumpAndSettle();
+    await settlePrefs(tester);
     expect(find.byType(GameScreen), findsNothing);
     expect(find.byKey(const ValueKey('new-game-button')), findsOneWidget);
     expect(engine.gameId, gameId);
@@ -164,9 +167,6 @@ void main() {
           builder: (context, setState) {
             update = setState;
             return PreferencesScope(
-              coins: const CoinStatistics(),
-              commitStake: (_, _) async => true,
-              settleGame: (_, _, _) async => const CoinStatistics(),
               difficulty: AiDifficulty.normal,
               statistics: const GameStatistics(),
               soundsEnabled: enabled,
@@ -245,8 +245,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.refresh_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start New Game'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('stake-10')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
     expect(hand().cards, orderedEquals([...hand().cards]..sort()));
     expect(hand().cards, hasLength(13));

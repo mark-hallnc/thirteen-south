@@ -1,19 +1,6 @@
 {
-  "chooseYourWager": "Chọn mức cược",
-  "coins": "Xu",
-  "balance": "Số dư",
-  "free": "Miễn phí",
-  "freePlay": "Chơi miễn phí",
-  "stake": "Mức xu",
-  "coinBalance": "Số xu hiện có",
-  "highestBalance": "Số xu cao nhất",
-  "coinsWon": "Xu đã thắng",
-  "coinsLost": "Xu đã thua",
-  "noCoinChange": "Số xu không đổi",
+  "@@locale": "vi",
   "startGame": "Bắt đầu chơi",
-  "coinAmount": "{amount} Xu",
-  "coinBalanceAmount": "Số dư: {amount} Xu",
-  "stakeAmount": "Mức xu: {amount}",
   "leaveGameTitle": "Rời ván chơi?",
   "leaveGameMessage": "Bạn có thể tiếp tục ván chơi này sau.",
   "continueGame": "Tiếp tục ván chơi",
@@ -21,7 +8,6 @@
   "replaceSavedGameMessage": "Ván chơi đã lưu của bạn sẽ được thay thế.",
   "startNewGame": "Bắt đầu ván mới",
   "leave": "Rời ván",
-  "@@locale": "vi",
   "difficulty": "Độ khó",
   "easy": "Dễ",
   "normal": "Thường",
@@ -91,6 +77,7 @@
   "rulesPassingBody": "Sau khi bỏ lượt, bạn thường phải chờ đến khi vòng bài kết thúc. Người giữ bài cao nhất sẽ đi đầu.",
   "rulesChoppingTitle": "Chặt 2",
   "rulesChoppingBody": "Tứ quý hoặc ba đôi thông chặt một lá 2. Bốn đôi thông chặt đôi 2, năm đôi thông chặt ba lá 2. Người đã bỏ lượt vẫn có thể chặt khi đến lượt.",
-"sound": "Âm thanh", "soundEffects": "Hiệu ứng âm thanh", "soundEffectsDescription": "Phát âm thanh khi chơi",
-"notEnoughCoins": "Không đủ xu", "earnCoins": "Kiếm xu", "practice": "Luyện tập", "comingSoon": "Sắp ra mắt"
+  "sound": "Âm thanh",
+  "soundEffects": "Hiệu ứng âm thanh",
+  "soundEffectsDescription": "Phát âm thanh khi chơi"
 }

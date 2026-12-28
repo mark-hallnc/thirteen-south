@@ -1,21 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tien_len/l10n/app_localizations.dart';
 
 import '../game/game_engine.dart';
 import '../ai/ai_difficulty.dart';
 import '../game/move_validator.dart';
+import '../game/start_new_game.dart';
 import '../audio/game_sounds.dart';
 import '../models/player.dart';
 import '../models/playing_card.dart';
 import '../preferences_scope.dart';
 import '../services/saved_game_service.dart';
-import '../services/preferences_service.dart';
-import '../models/coin_statistics.dart';
-import '../widgets/stake_selector.dart';
-import '../widgets/wallet_pill.dart';
 import '../widgets/game_dialog.dart';
 import '../widgets/game_table_widgets.dart';
 import '../widgets/player_hand.dart';
@@ -27,14 +23,10 @@ class GameScreen extends StatefulWidget {
     super.key,
     this.engine,
     this.initialHumanCardOrder,
-    this.stake = 0,
-    this.stakeCommitted = true,
     this.aiDelay = const Duration(milliseconds: 550),
   });
 
   final GameEngine? engine;
-  final int stake;
-  final bool stakeCommitted;
   final List<PlayingCard>? initialHumanCardOrder;
   final Duration aiDelay;
 
@@ -45,46 +37,9 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final Future<SavedGameService> _saveService = SavedGameService.open();
   AiDifficulty? _lastPreferenceDifficulty;
-  late int _stake;
-  late bool _stakeCommitted;
-  CoinStatistics? _resultCoins;
-  bool _resultIsPractice = false;
 
   Future<void> _saveGame() async {
-    final snapshot = SavedGame.capture(
-      _engine,
-      _humanCardOrder,
-      stake: _stake,
-      stakeCommitted: _stakeCommitted,
-    );
-    final winner = snapshot.engine.state.winner;
-    if (winner != null) {
-      final coinService = PreferencesService(
-        await SharedPreferences.getInstance(),
-      );
-      final preferences = mounted ? PreferencesScope.maybeOf(context) : null;
-      final coins = preferences != null
-          ? await preferences.settleGame(
-              snapshot.engine.gameId,
-              snapshot.stake,
-              winner.isHuman,
-            )
-          : await (PreferencesService(
-              await SharedPreferences.getInstance(),
-            )).settleGame(
-              gameId: snapshot.engine.gameId,
-              stake: snapshot.stake,
-              humanWon: winner.isHuman,
-            );
-      if (mounted && _engine.gameId == snapshot.engine.gameId) {
-        setState(() {
-          _resultCoins = coins;
-          _resultIsPractice = coinService.isPracticeGame(
-            snapshot.engine.gameId,
-          );
-        });
-      }
-    }
+    final snapshot = SavedGame.capture(_engine, _humanCardOrder);
     await (await _saveService).save(snapshot);
   }
 
@@ -146,8 +101,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _engine = widget.engine ?? (GameEngine()..startNewGame());
-    _stake = widget.stake;
-    _stakeCommitted = widget.stakeCommitted;
     _humanCardOrder =
         (widget.initialHumanCardOrder ?? _engine.players.first.hand)
             .toSet()
@@ -298,7 +251,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
     }
     _newGameDialogOpen = true;
-    final game = await selectNewGame(context);
+    final game = await startNewGame(context);
     _newGameDialogOpen = false;
     if (!mounted || game == null) return;
     _aiRun++;
@@ -309,10 +262,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _resultRecorded = false;
       _resultSoundPlayed = false;
       _engine = game.engine;
-      _stake = game.stake;
-      _stakeCommitted = game.stakeCommitted;
-      _resultCoins = null;
-      _resultIsPractice = false;
       _humanCardOrder = List.of(_engine.players.first.hand);
     });
     unawaited(_saveGame());
@@ -385,17 +334,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return loc.computer(_engine.players.indexOf(player));
   }
 
-  String? _coinResultText(AppLocalizations loc, bool humanWon) {
-    if (!humanWon || _resultIsPractice) return null;
-    final coins = _resultCoins;
-    if (coins == null) return null;
-    final net = CoinEconomy.netChange(_stake, humanWon);
-    final outcome = net == 0
-        ? loc.noCoinChange
-        : loc.coinAmount('${net > 0 ? '+' : ''}$net');
-    return '$outcome\n${loc.coinBalanceAmount(coins.balance)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
@@ -452,38 +390,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 tooltip: loc.newGame,
                                 onPressed: _newGame,
                                 icon: const Icon(Icons.refresh_rounded),
-                              ),
-                              const SizedBox(width: 4),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      MediaQuery.sizeOf(context).width - 168,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Theme(
-                                    data: Theme.of(context).copyWith(
-                                      textTheme: Theme.of(context).textTheme
-                                          .apply(
-                                            bodyColor: const Color(0xFFE3EEE7),
-                                            displayColor: const Color(
-                                              0xFFE3EEE7,
-                                            ),
-                                          ),
-                                      colorScheme: ColorScheme.fromSeed(
-                                        seedColor: const Color(0xFF315D50),
-                                        brightness: Brightness.dark,
-                                      ),
-                                    ),
-                                    child: WalletPill(
-                                      balance:
-                                          PreferencesScope.maybeOf(
-                                            context,
-                                          )?.coinBalance ??
-                                          500,
-                                    ),
-                                  ),
-                                ),
                               ),
                             ],
                           ),
@@ -613,7 +519,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             ? loc.youWin
                             : loc.playerWins(_name(state.winner!, loc)),
                         buttonLabel: loc.newGame,
-                        coinResult: _coinResultText(loc, state.winner!.isHuman),
                         onNewGame: _newGame,
                       ),
                     ),
@@ -759,14 +664,12 @@ class _GameOverOverlay extends StatelessWidget {
     required this.title,
     required this.message,
     required this.buttonLabel,
-    this.coinResult,
     required this.onNewGame,
   });
 
   final String title;
   final String message;
   final String buttonLabel;
-  final String? coinResult;
   final VoidCallback onNewGame;
 
   @override
@@ -813,15 +716,6 @@ class _GameOverOverlay extends StatelessWidget {
                       ).textTheme.titleMedium?.copyWith(color: style.body),
                       textAlign: TextAlign.center,
                     ),
-                    if (coinResult != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        coinResult!,
-                        key: const ValueKey('coin-result'),
-                        style: TextStyle(color: style.body),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
                     const SizedBox(height: 22),
                     SizedBox(
                       width: double.infinity,

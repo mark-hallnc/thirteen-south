@@ -3,17 +3,20 @@ import 'package:tien_len/widgets/game_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tien_len/main.dart';
+import 'package:tien_len/services/saved_game_service.dart';
 import 'package:tien_len/game/game_engine.dart';
 import 'package:tien_len/models/playing_card.dart';
 import 'package:tien_len/widgets/home_hero_graphic.dart';
 import 'package:tien_len/widgets/player_hand.dart';
 import 'package:tien_len/widgets/playing_card_widget.dart';
 import 'package:tien_len/widgets/game_table_widgets.dart';
-import 'package:tien_len/widgets/wallet_pill.dart';
 import 'ui_test.dart' show localizedGame;
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SavedGameService.debugResetPendingWrites();
+  });
   void viewport(WidgetTester tester, Size size) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -34,18 +37,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('home-header-panel')), findsNothing);
       expect(find.byType(HomeHeroGraphic), findsOneWidget);
-      expect(find.byType(WalletPill), findsOneWidget);
       for (final label in ['New Game', 'Rules', 'Settings']) {
         expect(find.text(label), findsOneWidget);
-      }
-      if (size.width == 320) {
-        final button = find.byKey(const ValueKey('new-game-button'));
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(find.text('Choose Your Wager'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('close-wager')));
-        await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -55,16 +48,14 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(OpponentPanel), findsNWidgets(3));
-      expect(find.byType(WalletPill), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       expect(find.textContaining('Thirteen South'), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
-      final walletRect = tester.getRect(find.byType(WalletPill));
       final settingsRect = tester.getRect(find.byTooltip('Settings'));
       final restartRect = tester.getRect(find.byTooltip('New Game'));
       expect(settingsRect.right, lessThan(restartRect.left));
-      expect(restartRect.right, lessThan(walletRect.left));
-      expect(walletRect.right, closeTo(size.width - 8, .01));
+      expect(restartRect.right, lessThanOrEqualTo(size.width));
+      expect(restartRect.right, greaterThan(size.width - 24));
       expect(find.byTooltip('Settings'), findsOneWidget);
       expect(find.byTooltip('New Game'), findsOneWidget);
       expect(find.byType(PlayerHand), findsOneWidget);
@@ -73,8 +64,6 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('game-felt-background'))),
         size,
       );
-      expect(find.byKey(const ValueKey('game-stake')), findsNothing);
-      expect(find.text('Free Play'), findsNothing);
       final gameId = engine.gameId;
       final handBefore = List<PlayingCard>.of(engine.players.first.hand);
       await tester.tap(find.byType(BackButton));

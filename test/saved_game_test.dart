@@ -1,25 +1,54 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tien_len/ai/ai_difficulty.dart';
 import 'package:tien_len/game/game_engine.dart';
 import 'package:tien_len/main.dart';
-import 'package:tien_len/models/playing_card.dart';
 import 'package:tien_len/screens/game_screen.dart';
 import 'package:tien_len/services/preferences_service.dart';
 import 'package:tien_len/services/saved_game_service.dart';
 import 'package:tien_len/widgets/player_hand.dart';
 
-import 'ui_test.dart' show humanLeadEngine;
+import 'ui_test.dart' show humanLeadEngine, settlePrefs;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('xyz.luan/audioplayers.global'),
+    (_) async => null,
+  );
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('xyz.luan/audioplayers.global/events'),
+    (_) async => null,
+  );
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('xyz.luan/audioplayers'),
+    (call) async {
+      if (call.method == 'create') {
+        final id = (call.arguments as Map)['playerId'];
+        messenger.setMockMethodCallHandler(
+          MethodChannel('xyz.luan/audioplayers/events/$id'),
+          (_) async => null,
+        );
+      }
+      return null;
+    },
+  );
+
   late SavedGameService service;
   setUp(() async {
+    // Mock first so open() cannot hit the missing plugin in isolation.
+    SharedPreferences.setMockInitialValues({});
+    SavedGameService.debugResetPendingWrites();
     // Drain writes from the previous widget before replacing the mock store.
     await SavedGameService.open();
     SharedPreferences.setMockInitialValues({});
+    SavedGameService.debugResetPendingWrites();
     service = await SavedGameService.open();
   });
 
@@ -107,14 +136,32 @@ void main() {
     }
   });
 
+  test('legacy stake fields on a saved game are ignored', () async {
+    final engine = humanLeadEngine();
+    final encoded = SavedGame.capture(
+      engine,
+      engine.players.first.hand,
+    ).toJson();
+    encoded['stake'] = 25;
+    encoded['stakeCommitted'] = false;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(SavedGameService.saveKey, jsonEncode(encoded));
+    final restored = service.load();
+    expect(restored, isNotNull);
+    expect(restored!.engine.gameId, engine.gameId);
+    expect(restored.humanCardOrder, engine.players.first.hand);
+  });
+
   testWidgets(
     'Continue restores order with no selection; leaving keeps the save',
     (tester) async {
       final engine = humanLeadEngine();
       final order = engine.players.first.hand.reversed.toList();
-      await service.save(SavedGame.capture(engine, order));
+      await tester.runAsync(() async {
+        await service.save(SavedGame.capture(engine, order));
+      });
       await tester.pumpWidget(const TienLenApp());
-      await tester.pumpAndSettle();
+      await settlePrefs(tester);
       await tester.ensureVisible(
         find.byKey(const ValueKey('continue-game-button')),
       );
@@ -131,7 +178,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Leave'));
-      await tester.pumpAndSettle();
+      await settlePrefs(tester);
       expect(
         find.byKey(const ValueKey('continue-game-button')),
         findsOneWidget,
@@ -141,7 +188,7 @@ void main() {
         find.byKey(const ValueKey('continue-game-button')),
       );
       await tester.tap(find.byKey(const ValueKey('continue-game-button')));
-      await tester.pumpAndSettle();
+      await settlePrefs(tester);
       hand = tester.widget<PlayerHand>(find.byType(PlayerHand));
       expect(hand.cards, order.reversed.toList());
       expect(hand.selectedCards, isEmpty);
@@ -163,9 +210,11 @@ void main() {
     expect(find.byKey(const ValueKey('continue-game-button')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     final engine = humanLeadEngine();
-    await service.save(SavedGame.capture(engine, engine.players.first.hand));
+    await tester.runAsync(() async {
+      await service.save(SavedGame.capture(engine, engine.players.first.hand));
+    });
     await tester.pumpWidget(const TienLenApp());
-    await tester.pumpAndSettle();
+    await settlePrefs(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('new-game-button')));
     await tester.tap(find.byKey(const ValueKey('new-game-button')));
     await tester.pumpAndSettle();
@@ -177,8 +226,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('new-game-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start New Game'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('stake-10')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(GameScreen), findsOneWidget);
@@ -199,9 +249,11 @@ void main() {
     engine.playCards(engine.players.first.id, [
       engine.players.first.hand.first,
     ]);
-    await service.save(SavedGame.capture(engine, engine.players.first.hand));
+    await tester.runAsync(() async {
+      await service.save(SavedGame.capture(engine, engine.players.first.hand));
+    });
     await tester.pumpWidget(const TienLenApp());
-    await tester.pumpAndSettle();
+    await settlePrefs(tester);
     await tester.ensureVisible(
       find.byKey(const ValueKey('continue-game-button')),
     );
@@ -213,6 +265,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(restored.state.winner, same(restored.players[1]));
+    await settlePrefs(tester);
     expect(service.hasSavedGame(), isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();

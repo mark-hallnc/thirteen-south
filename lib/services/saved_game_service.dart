@@ -1,47 +1,34 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/game_engine.dart';
 import '../models/playing_card.dart';
-import '../models/coin_statistics.dart';
 
 class SavedGame {
-  SavedGame({
-    required this.engine,
-    required List<PlayingCard> humanCardOrder,
-    this.stake = 0,
-    this.stakeCommitted = true,
-  }) : humanCardOrder = List.unmodifiable(humanCardOrder);
+  SavedGame({required this.engine, required List<PlayingCard> humanCardOrder})
+    : humanCardOrder = List.unmodifiable(humanCardOrder);
 
   final GameEngine engine;
-  final int stake;
-  final bool stakeCommitted;
   final List<PlayingCard> humanCardOrder;
 
-  factory SavedGame.capture(
-    GameEngine engine,
-    List<PlayingCard> order, {
-    int stake = 0,
-    bool stakeCommitted = true,
-  }) => SavedGame(
-    engine: GameEngine.fromJson(engine.toJson()),
-    humanCardOrder: order,
-    stake: stake,
-    stakeCommitted: stakeCommitted,
-  );
+  factory SavedGame.capture(GameEngine engine, List<PlayingCard> order) =>
+      SavedGame(
+        engine: GameEngine.fromJson(engine.toJson()),
+        humanCardOrder: order,
+      );
 
   Map<String, dynamic> toJson() => {
     'version': 1,
-    'stake': stake,
-    'stakeCommitted': stakeCommitted,
     'engine': engine.toJson(),
     'humanCardOrder': humanCardOrder.map((card) => card.toJson()).toList(),
   };
 
   factory SavedGame.fromJson(Map<String, dynamic> json) {
-    if (json['version'] != 1)
+    if (json['version'] != 1) {
       throw const FormatException('Unknown save version');
+    }
     final engine = GameEngine.fromJson(json['engine'] as Map<String, dynamic>);
     final order = (json['humanCardOrder'] as List)
         .map((card) => PlayingCard.fromJson(card as Map<String, dynamic>))
@@ -52,17 +39,9 @@ class SavedGame {
         !order.every(hand.contains)) {
       throw const FormatException('Invalid saved display order');
     }
-    final stake = json['stake'] as int? ?? 0;
-    final committed = json['stakeCommitted'] as bool? ?? (stake == 0);
-    if (!CoinEconomy.stakes.contains(stake) || !committed) {
-      throw const FormatException('Invalid saved stake');
-    }
-    return SavedGame(
-      engine: engine,
-      humanCardOrder: order,
-      stake: stake,
-      stakeCommitted: committed,
-    );
+    // Older installs stored extra fields on the save. Those fields are ignored
+    // so a previously saved game still resumes.
+    return SavedGame(engine: engine, humanCardOrder: order);
   }
 }
 
@@ -76,8 +55,12 @@ class SavedGameService {
   // replace a newer game or recreate a save cleared after a win.
   static Future<void> _pending = Future<void>.value();
 
+  @visibleForTesting
+  static void debugResetPendingWrites() {
+    _pending = Future<void>.value();
+  }
+
   static Future<SavedGameService> open() async {
-    await _pending;
     return SavedGameService(await SharedPreferences.getInstance());
   }
 

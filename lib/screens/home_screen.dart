@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:tien_len/l10n/app_localizations.dart';
 
+import '../game/start_new_game.dart';
 import '../widgets/home_hero_graphic.dart';
-import '../widgets/stake_selector.dart';
-import '../widgets/wallet_pill.dart';
 import '../widgets/game_dialog.dart';
 import '../services/saved_game_service.dart';
 import 'game_screen.dart';
@@ -69,15 +68,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
       if (!mounted) return;
-      final game = resume ? saved! : await selectNewGame(context);
+      final game = resume ? saved! : await startNewGame(context);
       if (game == null || !mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => GameScreen(
             engine: game.engine,
             initialHumanCardOrder: game.humanCardOrder,
-            stake: game.stake,
-            stakeCommitted: game.stakeCommitted,
           ),
         ),
       );
@@ -126,13 +123,6 @@ class _HomeScreenState extends State<HomeScreen> {
       data: Theme.of(context).copyWith(colorScheme: colors),
       child: Scaffold(
         backgroundColor: const Color(0xFF081C16),
-        extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          toolbarHeight: 0,
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          bottom: const WalletStatusRow(),
-        ),
         body: Container(
           width: double.infinity,
           height: double.infinity,
@@ -151,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       side,
-                      64,
+                      tablet ? 40 : 24,
                       side,
                       tablet ? 48 : 28,
                     ),
